@@ -22,8 +22,8 @@ CONNECT DATABASE admin;
 -- dbt never creates it: it fails explicitly when the role is missing.
 CREATE ROLE denodo_developer_global 'Platform developers (umbrella role, outside dbt)';
 
--- Passwords: the @PWD@ placeholder is replaced by run_demo.py with DEMO_USERS_PASSWORD
--- from demo.env (git-ignored): no secret in the repository. For a manual deployment in
+-- Passwords: the @PWD@ placeholder is replaced by run_demo.py with demo_users_password
+-- from dbt/profiles.yml (git-ignored): no secret in the repository. For a manual deployment in
 -- the VQL Shell, replace @PWD@ with a password that satisfies the policy (upper + lower
 -- case, a digit, a special character, no 3 consecutive digits).
 CREATE USER buyer_blue    '@PWD@' SHA512 'Buyer, Blue Note label';

@@ -152,7 +152,7 @@ Measured: an invoice line pointing to invoice 99, which does not exist, was adde
 
 With `+persist_docs` in `dbt_project.yml`, dbt writes them into Denodo on every build (`ALTER VIEW … DESCRIPTION` for the view, `ALTER COLUMN … ADD (DESCRIPTION = …)` for its columns). They are then stored on the view itself, which is where Design Studio, the Denodo Data Catalog, BI tools and the Denodo MCP Server read descriptions from. Without it, a description typed by hand in Design Studio would be wiped by the next build, because the view is re-created from its definition.
 
-**Lineage and documentation.** `dbt docs generate` (in any of the three `dbt/dbt_*` folders, with `--profiles-dir ..`) produces the dependency graph and the data dictionary from the models themselves, so they never lag behind what is deployed.
+**Lineage and documentation.** `dbt docs generate` (in any of the three `dbt/dbt_*` folders, with `--profiles-dir .. --target demo-odbc`) produces the dependency graph and the data dictionary from the models themselves, so they never lag behind what is deployed.
 
 ## Security
 
@@ -236,7 +236,7 @@ Clone this repository **and** `dbt-denodo-extras` side by side, in the same fold
 git clone https://github.com/vharcq/denodo-data-mesh-demo.git
 git clone https://github.com/vharcq/dbt-denodo-extras.git
 cd denodo-data-mesh-demo
-cp demo.env.example demo.env                # then edit it
+cp dbt/profiles.example.yml dbt/profiles.yml   # then edit it
 ```
 
 ```
@@ -247,7 +247,7 @@ workspace/
 
 That is all the wiring there is. Each `dbt_project.yml` has one line, `macro-paths: ["../../../dbt-denodo-extras/macros"]`: `macro-paths` is the list of folders where dbt looks for macros, and that path climbs from `dbt/dbt_music/` up to `workspace/` and into the neighbouring clone. The macros then count as the project's own.
 
-`demo.env` (git-ignored) holds the server address, the administrator account, the path of the JDBC driver and the password of the demo users. Every key is required: nothing falls back to a default, so the demo cannot silently target a server you did not mean. Denodo's default password policy wants upper and lower case, a digit, a special character, and no three consecutive digits.
+`dbt/profiles.yml` (git-ignored) is the dbt profile of the projects AND the configuration of `run_demo.py`: one file, two targets on the same server, both written with dbt's own keys. `demo-jdbc`, the default target, is `run_demo.py`'s (JDBC port 9999: nothing to install on the PC but the driver jar), and also holds the path of the JDBC driver and the password of the demo users, two keys dbt ignores. `demo-odbc` is dbt's (PostgreSQL wire port 9996, the only protocol of the dbt-denodo adapter): `run_demo.py` passes `--target demo-odbc` to dbt. Every key is required: nothing falls back to a default, so the demo cannot silently target a server you did not mean. Denodo's default password policy wants upper and lower case, a digit, a special character, and no three consecutive digits.
 
 ## Deploy
 
@@ -289,7 +289,7 @@ python run_demo.py --add-product
 
 creates the database `chinook_finance`, builds `dbt/dbt_finance` and prints who sees what in its view `iv_customer_statement` (invoice lines with the customer's e-mail and the purchase cost). The project is not part of `--all`: it is there to show what a new product costs once the governance is in place. It declares no tag and no policy, only which existing roles may enter (18 lines of YAML). Measured after its first build (29 seconds): the analyst gets the e-mail and the cost as `NULL`, `rep_alice` gets the three lines of her own customers, `support_sarah` reads the e-mails, and `buyer_blue`, who was not invited, cannot connect.
 
-To run dbt by hand, export `VDP_HOST`, `VDP_ODBC_PORT`, `VDP_USER` and `VDP_PASS`, then `cd dbt/dbt_music && dbt build --profiles-dir ..`.
+To run dbt by hand: `cd dbt/dbt_music && dbt build --profiles-dir .. --target demo-odbc`. Nothing to export, the profile carries the connection.
 
 ### Audit and reset
 
@@ -402,9 +402,9 @@ The identity of the caller comes from `GETSESSION('user')`, looked up in mapping
 |---|---|
 | `run_demo.py` | deploy, `--dbt`, `--post` (or `--roles` then `--policies`), `--verify`, `--add-product`, `--audit`, `--drop-policies`, `--teardown`, `--all` |
 | `docs/` | the walkthrough in five steps (Markdown, Word, slides) and the demo script that replays it |
-| `vdp_connect.py` | minimal JDBC connection helper, reads `demo.env` |
+| `vdp_connect.py` | minimal JDBC connection helper, reads `dbt/profiles.yml` |
 | `gen_csv_vql.py` | generates the staging VQL from `data/*.csv` (types inferred) |
-| `demo.env.example` | configuration template |
+| `dbt/profiles.example.yml` | configuration template: dbt profile and demo settings |
 | `data/` | the CSV sources |
 | `platform/` | `00_databases.vql` (the 6 databases), `10_music_staging.vql`, `12_sales_staging.vql` (generated) |
 | `governance/` | `10_security_staging.vql` (identity mappings, generated), `20_tags.vql`, `30_users.vql`, then after dbt `80_user_roles.vql`, `82_policies.vql`, `84_policies_pii.vql`, `86_policy_deny.vql` |

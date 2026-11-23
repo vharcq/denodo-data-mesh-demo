@@ -50,9 +50,11 @@ from vdp_connect import ENV, ROOT, connect, connect_admin, statements
 
 DATA_DIR = os.path.join(ROOT, "data").replace("\\", "/")
 DBT_DIR = os.path.join(ROOT, "dbt")
+# dbt's target in dbt/profiles.yml (PostgreSQL wire): the default target is the JDBC one.
+DBT_TARGET = "demo-odbc"
 DBT_PROJECTS = ["dbt_music", "dbt_sales", "dbt_analytics"]   # dependency order
 EXTRA_PROJECT = "dbt_finance"                                # built by --add-product only
-USERS_PASSWORD = ENV["DEMO_USERS_PASSWORD"]
+USERS_PASSWORD = ENV["demo_users_password"]
 
 # Errors that only mean "already there" on a re-run. Anything else is a FAIL.
 BENIGN = ("already exist", "duplicate")
@@ -107,7 +109,7 @@ def deploy(stage="base"):
                 failures += not benign
                 print(f"  {'skip' if benign else 'FAIL'} {head}\n         >> {msg[:140]}")
                 if "modifying user password" in msg.lower():
-                    print("         >> DEMO_USERS_PASSWORD does not satisfy the server's password policy")
+                    print("         >> demo_users_password (dbt/profiles.yml) does not satisfy the server's password policy")
     cur.close(); conn.close()
     print("\n" + "=" * 66)
     print(f"{failures} failure(s)." if failures else "Done, no failure.")
@@ -119,17 +121,16 @@ def deploy(stage="base"):
 
 def dbt(command, projects, stop_on_error=True):
     """Run one dbt command in each project, in the order given. dbt reads its connection
-    from the environment (see dbt/profiles.yml), filled here from demo.env."""
+    from dbt/profiles.yml, the same file as this script, target `demo-odbc`."""
     exe = shutil.which("dbt")
     if not exe:
         sys.exit("dbt not found on PATH. pip install dbt-core dbt-denodo (see README).")
-    env = dict(os.environ, **{k: ENV[k] for k in ("VDP_HOST", "VDP_ODBC_PORT", "VDP_USER", "VDP_PASS")})
     for project in projects:
         if not os.path.isdir(os.path.join(DBT_DIR, project)):
             sys.exit(f"No dbt project named {project} in dbt/. Known: {', '.join(DBT_PROJECTS + [EXTRA_PROJECT])}")
         print(f"\n=== dbt {' '.join(command)}: {project} ===", flush=True)
-        rc = subprocess.call([exe] + command + ["--profiles-dir", ".."],
-                             cwd=os.path.join(DBT_DIR, project), env=env)
+        rc = subprocess.call([exe] + command + ["--profiles-dir", "..", "--target", DBT_TARGET],
+                             cwd=os.path.join(DBT_DIR, project))
         if rc and stop_on_error:
             sys.exit(f"dbt {command[0]} failed for {project} (exit {rc})")
 

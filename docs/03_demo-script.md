@@ -21,7 +21,7 @@ About ten minutes of commands. Count twenty-five to thirty minutes with the expl
 
 ## Before you start
 
-- The setup of the [README](../README.md#setup) is done: both repositories ([denodo-data-mesh-demo](https://github.com/vharcq/denodo-data-mesh-demo) and [dbt-denodo-extras](https://github.com/vharcq/dbt-denodo-extras)) cloned side by side, `demo.env` filled in, the Python environment active (`dbt --version` answers).
+- The setup of the [README](../README.md#setup) is done: both repositories ([denodo-data-mesh-demo](https://github.com/vharcq/denodo-data-mesh-demo) and [dbt-denodo-extras](https://github.com/vharcq/dbt-denodo-extras)) cloned side by side, `dbt/profiles.yml` filled in, the Python environment active (`dbt --version` answers).
 - One terminal, opened in the folder of this repository, with a font large enough to be read from the back of the room.
 - Design Studio open in a browser, logged in as an administrator.
 - The file `data/invoice_line.csv` open in a text editor (used in step 1).
@@ -248,7 +248,7 @@ ALTER USER analyst_bob REVOKE EXECUTE ON chinook_sales.iv_invoices;
 | What you see | What to do |
 |---|---|
 | `dbt not found on PATH` | The Python environment is not active in this terminal |
-| A `FAIL` line during the reset mentioning the user password | `DEMO_USERS_PASSWORD` in `demo.env` does not satisfy the server's password policy |
+| A `FAIL` line during the reset mentioning the user password | `demo_users_password` in `dbt/profiles.yml` does not satisfy the server's password policy |
 | Step 1 still fails after you removed the extra line | The file was not saved in the editor |
 | `--policies` fails on a role that does not exist | `--dbt` has not been run: the roles are created by the build |
 | Anything else | Start again from the reset: the whole sequence takes about seven minutes |

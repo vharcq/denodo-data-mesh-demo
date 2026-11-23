@@ -1,62 +1,68 @@
 #!/usr/bin/env python3
 """Minimal Denodo VDP connection helper for this demo.
 
-Everything comes from ``demo.env`` at the repository root (copy ``demo.env.example``).
-There are no silent defaults: a missing key is an error that names the key, so the demo
-never ends up running against a server you did not mean to target.
+Everything comes from ``dbt/profiles.yml`` (copy ``dbt/profiles.example.yml``): the
+same file dbt reads. It has two targets on the same server, written with dbt's own
+keys: ``demo-jdbc`` for this script (JDBC), the default ``target:``, and ``demo-odbc``
+for dbt (PostgreSQL wire port). This script reads the default target, or
+``DBT_TARGET`` when set, as dbt resolves it. There are no silent defaults: a missing
+key is an error that names the key, so the demo never ends up running against a
+server you did not mean to target.
 
 The JDBC driver is the official Denodo one (``denodo-vdp-jdbcdriver.jar``). It is not
 redistributed here: download it from your Denodo installation or the Denodo support site
-and point ``VDP_JDBC_JAR`` at it.
+and point ``jdbc_jar`` at it.
 """
 import os
 import sys
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
-ENV_FILE = os.path.join(ROOT, "demo.env")
+PROFILES_DIR = os.path.join(ROOT, "dbt")
+PROFILES_FILE = os.path.join(PROFILES_DIR, "profiles.yml")
 JDBC_DRIVER = "com.denodo.vdp.jdbc.Driver"
 
-REQUIRED = ("VDP_HOST", "VDP_PORT", "VDP_ODBC_PORT", "VDP_USER", "VDP_PASS",
-            "VDP_JDBC_JAR", "DEMO_USERS_PASSWORD")
+# Keys of the JDBC target this demo reads (dbt gets --target demo-odbc).
+REQUIRED = ("host", "port", "username", "password", "jdbc_jar", "demo_users_password")
 
 
-def load_env(path=ENV_FILE):
-    """Read KEY=value lines; fail loudly on a missing file or key."""
+def load_profile(path=PROFILES_FILE):
+    """The JDBC target of the `denodo` profile; fail loudly on a missing file, target or key."""
+    import yaml
     if not os.path.isfile(path):
-        sys.exit(f"Missing {path}\nCopy demo.env.example to demo.env and fill it in.")
-    env = {}
+        sys.exit(f"Missing {path}\nCopy dbt/profiles.example.yml to dbt/profiles.yml and fill it in.")
     with open(path, encoding="utf-8") as f:
-        for line in f:
-            line = line.strip()
-            if line and not line.startswith("#") and "=" in line:
-                key, _, value = line.partition("=")
-                env[key.strip()] = value.strip()
-    missing = [k for k in REQUIRED if not env.get(k)]
+        profile = (yaml.safe_load(f) or {}).get("denodo") or {}
+    outputs = profile.get("outputs") or {}
+    target = os.environ.get("DBT_TARGET") or profile.get("target")
+    if target not in outputs:
+        sys.exit(f"{path}: no target {target!r} in profile 'denodo' "
+                 f"(targets: {', '.join(outputs) or 'none'})")
+    cfg = outputs[target]
+    missing = [k for k in REQUIRED if cfg.get(k) in (None, "")]
     if missing:
-        sys.exit(f"{path} is incomplete, missing: {', '.join(missing)}")
-    jar = env["VDP_JDBC_JAR"]
+        sys.exit(f"{path} [{target}] is incomplete, missing: {', '.join(missing)}")
+    jar = str(cfg["jdbc_jar"])
     if not os.path.isabs(jar):
         jar = os.path.join(ROOT, jar)
     if not os.path.isfile(jar):
         sys.exit(f"JDBC driver not found: {jar}\n"
                  "Copy denodo-vdp-jdbcdriver.jar from your Denodo installation "
-                 "(<DENODO_HOME>/tools/client-drivers/jdbc/) and set VDP_JDBC_JAR.")
-    env["VDP_JDBC_JAR"] = jar
-    return env
+                 "(<DENODO_HOME>/tools/client-drivers/jdbc/) and set jdbc_jar.")
+    return {**{k: str(cfg[k]) for k in REQUIRED}, "jdbc_jar": jar, "target": target}
 
 
-ENV = load_env()
+ENV = load_profile()
 
 
 def connect(user, password, database):
     """Open a JDBC connection to one virtual database."""
     import jaydebeapi
-    url = f"jdbc:vdb://{ENV['VDP_HOST']}:{ENV['VDP_PORT']}/{database}"
-    return jaydebeapi.connect(JDBC_DRIVER, url, [user, password], ENV["VDP_JDBC_JAR"])
+    url = f"jdbc:vdb://{ENV['host']}:{ENV['port']}/{database}"
+    return jaydebeapi.connect(JDBC_DRIVER, url, [user, password], ENV["jdbc_jar"])
 
 
 def connect_admin(database="admin"):
-    return connect(ENV["VDP_USER"], ENV["VDP_PASS"], database)
+    return connect(ENV["username"], ENV["password"], database)
 
 
 def statements(path):

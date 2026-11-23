@@ -1,0 +1,48 @@
+# Copy to dbt/profiles.yml (git-ignored) and adapt. ONE file for the whole demo, two
+# targets on the same server, written with dbt's own keys:
+#   demo-jdbc   run_demo.py (vdp_connect.py), over JDBC: the default target, since
+#               JDBC needs nothing installed on the PC but the driver jar
+#   demo-odbc   dbt, over the PostgreSQL wire port (dbt-denodo cannot do JDBC);
+#               run_demo.py passes --target demo-odbc, by hand add it yourself
+#
+# Every key is required: nothing falls back to a default, so the demo cannot silently
+# target a server you did not mean. dbt ignores the two keys it does not know
+# (jdbc_jar, demo_users_password).
+denodo:
+  target: demo-jdbc
+  outputs:
+    demo-odbc:
+      type: denodo
+      # Denodo Virtual DataPort server. The CSV sources in data/ are read by the VDP
+      # server itself (LocalConnection), so the server must run on this machine, or
+      # see this folder under the same absolute path.
+      host: localhost
+      # PostgreSQL wire port: the dbt-denodo adapter speaks psycopg2, not JDBC
+      port: 9996
+      # An administrator account: the demo creates databases, roles, users and policies
+      username: admin
+      password: admin
+      # Connection database only: each model picks its own database through
+      # `+database` in dbt_project.yml. `schema` must name an existing database,
+      # otherwise `dbt docs generate` returns an empty catalog.
+      database: admin
+      schema: admin
+      threads: 1
+      auth_type: basic
+      sslmode: prefer
+    demo-jdbc:
+      type: denodo
+      host: localhost
+      # JDBC port
+      port: 9999
+      username: admin
+      password: admin
+      database: admin
+      # Official Denodo JDBC driver, not redistributed here. Found in
+      # <DENODO_HOME>/tools/client-drivers/jdbc/denodo-vdp-jdbcdriver.jar; a relative
+      # path is taken from the root of the repository.
+      jdbc_jar: drivers/denodo-vdp-jdbcdriver.jar
+      # Password of the 7 fictitious demo users (buyer_blue, rep_alice, ...). Denodo's
+      # default password policy wants upper + lower case, a digit, a special
+      # character, and no 3 consecutive digits.
+      demo_users_password: Mesh-Demo-4u!

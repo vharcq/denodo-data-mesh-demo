@@ -1,4 +1,5 @@
 # local configuration: credentials, never committed
+dbt/profiles.yml
 demo.env
 drivers/
 
