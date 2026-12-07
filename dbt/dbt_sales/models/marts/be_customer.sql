@@ -1,6 +1,4 @@
-{{ config(
-    folder=var('denodo').folders.business_entities
-) }}
+{{ config(folder=var('denodo').folders.business_entities) }}
 -- chinook_sales.be_customer: BUSINESS ENTITY, the customer as a complete object
 -- (identity + activity), assembled from the published views of THIS product.
 -- Deliberately WITHOUT revenue: the price comes from the Music data product.

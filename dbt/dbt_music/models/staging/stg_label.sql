@@ -1,6 +1,4 @@
-{{ config(
-    folder=var('denodo').folders.integration
-) }}
+{{ config(folder=var('denodo').folders.integration) }}
 -- chinook_music_staging.stg_label: plain cast of bv_label. One stg_ per bv_, no join:
 -- staging publishes its entities, the gold assembles them.
 select

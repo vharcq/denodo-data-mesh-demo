@@ -16,6 +16,12 @@ This script deploys the first two; the views (and the roles) come from dbt.
     python run_demo.py --post       # 3. VQL: governance/8* (user -> role, policies)
     python run_demo.py --verify     # 4. who sees what, per account
 
+For the demo by hand (docs/03_demo-script.md), the governance VQL goes through the VQL
+Shell of Design Studio, one file at a time:
+
+    python run_demo.py --platform   # platform/ only: databases, sources, base views
+    python run_demo.py --render     # build/governance/*.vql, placeholders filled in
+
 Step 3 in two moves, to show what the roles give alone and what the policies add:
 
     python run_demo.py --roles          # 3a. governance/80: user -> role
@@ -63,17 +69,46 @@ BENIGN = ("already exist", "duplicate")
 # Which VQL files each stage applies, by file name. "base" runs before dbt, the others
 # after it: they name roles that only exist once the data products are built.
 STAGES = {
-    "base": lambda name: not name.startswith("8"),       # platform/ + governance/ 1*-3*
-    "roles": lambda name: name.startswith("80"),         # user -> role
-    "policies": lambda name: name.startswith("8") and not name.startswith("80"),
-    "post": lambda name: name.startswith("8"),           # roles + policies
+    "base": lambda folder, name: not name.startswith("8"),   # platform/ + governance/ 1*-3*
+    "platform": lambda folder, name: folder == "platform",   # databases, sources, base views
+    "roles": lambda folder, name: name.startswith("80"),     # user -> role
+    "policies": lambda folder, name: name.startswith("8") and not name.startswith("80"),
+    "post": lambda folder, name: name.startswith("8"),       # roles + policies
 }
+
+# Rendered copies of governance/, for the demo by hand in the VQL Shell (git-ignored).
+RENDER_DIR = os.path.join(ROOT, "build", "governance")
 
 
 def vql_files(stage):
     found = (sorted(glob.glob(os.path.join(ROOT, "platform", "*.vql")))
              + sorted(glob.glob(os.path.join(ROOT, "governance", "*.vql"))))
-    return [f for f in found if STAGES[stage](os.path.basename(f))]
+    return [f for f in found
+            if STAGES[stage](os.path.basename(os.path.dirname(f)), os.path.basename(f))]
+
+
+def fill(text):
+    """The placeholders: no absolute path and no secret is stored in the repository."""
+    return text.replace("@DATA_DIR@", DATA_DIR).replace("@PWD@", USERS_PASSWORD)
+
+
+def render():
+    """Write governance/*.vql with the placeholders filled in, ready to paste into the
+    VQL Shell one file at a time. Nothing is executed on the server. Comments are left
+    as they are: only the code part of each line is filled."""
+    os.makedirs(RENDER_DIR, exist_ok=True)
+    for path in sorted(glob.glob(os.path.join(ROOT, "governance", "*.vql"))):
+        with open(path, encoding="utf-8") as f:
+            lines = f.read().splitlines()
+        out = []
+        for line in lines:
+            i = line.find("--")
+            out.append(fill(line) if i < 0 else fill(line[:i]) + line[i:])
+        dest = os.path.join(RENDER_DIR, os.path.basename(path))
+        with open(dest, "w", encoding="utf-8", newline="\n") as f:
+            f.write(f"-- Rendered from governance/{os.path.basename(path)} by run_demo.py --render: "
+                    "do not edit, do not commit.\n" + "\n".join(out) + "\n")
+        print(f"  written {os.path.relpath(dest, ROOT)}")
 
 
 def deploy(stage="base"):
@@ -98,8 +133,7 @@ def deploy(stage="base"):
                 if stmt.split()[2].strip('"').lower() in existing_users:
                     print(f"  skip {head}\n         >> user already exists, password kept")
                     continue
-            # placeholders: no absolute path and no secret is stored in the repository
-            stmt = stmt.replace("@DATA_DIR@", DATA_DIR).replace("@PWD@", USERS_PASSWORD)
+            stmt = fill(stmt)
             try:
                 cur.execute(stmt)
                 print(f"  ok   {head}")
@@ -115,6 +149,8 @@ def deploy(stage="base"):
     print(f"{failures} failure(s)." if failures else "Done, no failure.")
     if stage == "base":
         print("Next: python run_demo.py --dbt   then   python run_demo.py --post")
+    elif stage == "platform":
+        print("Next, by hand: python run_demo.py --render, then build/governance/*.vql in the VQL Shell")
     print("=" * 66)
     return failures
 
@@ -305,7 +341,9 @@ def drop(title, statements_):
         try:
             cur.execute(sql); print(f"  ok   {sql}")
         except Exception as e:
-            print(f"  skip {sql}  ({str(e).splitlines()[0][:50]})")
+            msg = str(e).splitlines()[0].split("SQLException: ", 1)[-1]
+            absent = "not found" in msg or "do not exist" in msg
+            print(f"  skip {sql}  ({'not there' if absent else msg})")
     cur.close(); conn.close()
 
 
@@ -313,6 +351,9 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     g = ap.add_mutually_exclusive_group()
     g.add_argument("--all", action="store_true", help="deploy + dbt + post + verify, in order")
+    g.add_argument("--platform", action="store_true", help="platform/ only (databases, sources, base views)")
+    g.add_argument("--render", action="store_true",
+                   help="write governance/*.vql, placeholders filled, to build/governance/ (nothing executed)")
     g.add_argument("--dbt", nargs="*", metavar="PROJECT", default=None,
                    help="dbt build the three data products, or only the ones named")
     g.add_argument("--post", action="store_true", help="governance/8*: run AFTER the dbt build")
@@ -331,6 +372,10 @@ if __name__ == "__main__":
         if deploy("post"):
             sys.exit(1)
         verify()
+    elif a.platform:
+        sys.exit(1 if deploy("platform") else 0)
+    elif a.render:
+        render()
     elif a.dbt is not None:
         dbt_build(a.dbt)
     elif a.post or a.roles or a.policies:

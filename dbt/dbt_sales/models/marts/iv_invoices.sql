@@ -1,6 +1,4 @@
-{{ config(
-    folder=var('denodo').folders.integration
-) }}
+{{ config(folder=var('denodo').folders.integration) }}
 -- chinook_sales.iv_invoices: the PUBLISHED data product. Invoice x customer join, done in
 -- the gold from the two staging views. email = personal data (tag class_pii).
 select

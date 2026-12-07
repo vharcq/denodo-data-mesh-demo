@@ -1,6 +1,4 @@
-{{ config(
-    folder=var('denodo').folders.integration
-) }}
+{{ config(folder=var('denodo').folders.integration) }}
 -- chinook_music_staging.stg_track: plain cast of bv_track.
 -- NB: in VQL, CAST takes SQL type names (integer, decimal(p,s), varchar),
 --     not VQL type names (int, text) -> "Exception parsing query near 'int'".

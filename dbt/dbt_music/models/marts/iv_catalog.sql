@@ -1,6 +1,4 @@
-{{ config(
-    folder=var('denodo').folders.integration
-) }}
+{{ config(folder=var('denodo').folders.integration) }}
 -- chinook_music.iv_catalog: the PUBLISHED data product. This is where the join happens:
 -- the gold assembles the staging views and only publishes the columns a consumer needs
 -- (no album_id nor artist_id, which are technical keys).

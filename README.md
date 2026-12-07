@@ -281,6 +281,15 @@ python run_demo.py --dbt dbt_sales   #     build one data product
 
 With the roles alone, the staging databases are refused to consumers but every account that enters a published database reads everything in it: both sales reps see the three invoices, and the analyst reads the e-mails and the costs.
 
+To run the governance by hand instead, one file at a time in the VQL Shell of Design Studio (what the [demo script](docs/03_demo-script.md) does):
+
+```bash
+python run_demo.py --platform   # platform/ only: databases, sources, base views
+python run_demo.py --render     # build/governance/*.vql, placeholders filled in (git-ignored)
+```
+
+Then run `build/governance/10`, `20`, `30` before the dbt builds, `80` and `82` to `86` after them.
+
 ### A fourth data product
 
 ```bash

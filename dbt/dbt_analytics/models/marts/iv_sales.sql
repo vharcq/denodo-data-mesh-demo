@@ -1,6 +1,4 @@
-{{ config(
-    folder=var('denodo').folders.integration
-) }}
+{{ config(folder=var('denodo').folders.integration) }}
 -- chinook_analytics.iv_sales: a CONSUMPTION product. It only reads the gold databases of
 -- other data products, never a raw layer. A ref() does not cross dbt projects: these
 -- inputs are declared as `sources` (see _sources.yml).

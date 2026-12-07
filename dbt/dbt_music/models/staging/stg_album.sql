@@ -1,6 +1,4 @@
-{{ config(
-    folder=var('denodo').folders.integration
-) }}
+{{ config(folder=var('denodo').folders.integration) }}
 -- chinook_music_staging.stg_album: plain cast of bv_album.
 select
     cast(album_id    as integer) as album_id,

@@ -1,6 +1,4 @@
-{{ config(
-    folder=var('denodo').folders.integration
-) }}
+{{ config(folder=var('denodo').folders.integration) }}
 -- chinook_finance.iv_customer_statement: what each customer was invoiced, line by line,
 -- with the contact e-mail and the margin inputs. Nothing here mentions security.
 select
