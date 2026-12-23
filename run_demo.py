@@ -18,6 +18,12 @@ This script deploys the first two; the views (and the roles) come from dbt.
     python run_demo.py --context    # 5. AI context of the published views -> Data
                                     #    Marketplace (Denodo 9.6+, `marketplace_url`)
 
+Then ask in plain language, as a sales rep and as a buyer (Denodo MCP Server + the
+`claude` command line, no API key; `mcp_server_dir` in dbt/profiles.yml):
+
+    python run_demo.py --ask "What margin did we make on each label?"
+    python run_demo.py --mcp        #    keep the MCP Server up, to chat by hand
+
 For the demo by hand (docs/v1/03_demo-script.md), the governance VQL goes through the VQL
 Shell of Design Studio, one file at a time:
 
@@ -54,6 +60,7 @@ import shutil
 import subprocess
 import sys
 
+import assistant
 import marketplace
 from vdp_connect import ENV, ROOT, connect, connect_admin, statements
 
@@ -346,7 +353,7 @@ TEARDOWN = DROP_POLICIES + [
     "DROP ROLE chinook_music_developer", "DROP ROLE chinook_sales_developer",
     "DROP ROLE chinook_analytics_developer", "DROP ROLE chinook_finance_developer",
     # umbrella role: created by governance/30_users.vql
-    "DROP ROLE denodo_developer_global",
+    "DROP ROLE denodo_developer_global", "DROP ROLE data_marketplace_user",
     # consumers first, then gold, then staging (cross-database dependencies)
     "DROP DATABASE chinook_finance", "DROP DATABASE chinook_analytics",
     "DROP DATABASE chinook_sales", "DROP DATABASE chinook_music",
@@ -385,8 +392,16 @@ if __name__ == "__main__":
     g.add_argument("--verify", action="store_true", help="who sees what, per demo account")
     g.add_argument("--context", action="store_true",
                    help="push the AI context declared in dbt/ to the Data Marketplace (Denodo 9.6+)")
+    g.add_argument("--ask", metavar="QUESTION",
+                   help="ask an AI assistant the same question as several accounts (Denodo MCP Server + claude)")
+    g.add_argument("--mcp", action="store_true", help="keep the Denodo MCP Server running, to chat by hand")
     g.add_argument("--audit", action="store_true", help="server vs governance/, then vs each product")
     g.add_argument("--teardown", action="store_true", help="drop every object of the demo")
+    ap.add_argument("--as", dest="accounts", nargs="+", metavar="ACCOUNT",
+                    help=f"with --ask: the accounts (default: {' '.join(assistant.ACCOUNTS)})")
+    ap.add_argument("--no-context", action="store_true", help="with --ask: without the AI context")
+    ap.add_argument("--times", type=int, default=1, help="with --ask: how many times (answers vary)")
+    ap.add_argument("--model", default="sonnet", help="with --ask: the model of claude (default: sonnet)")
     a = ap.parse_args()
     if a.all:
         if deploy():
@@ -414,6 +429,10 @@ if __name__ == "__main__":
         verify()
     elif a.context:
         sys.exit(1 if marketplace.push() else 0)
+    elif a.ask:
+        assistant.ask(a.ask, a.accounts, not a.no_context, a.model, a.times)
+    elif a.mcp:
+        assistant.serve()
     elif a.audit:
         audit()
     elif a.teardown:

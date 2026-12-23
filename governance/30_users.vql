@@ -4,7 +4,7 @@
 -- Split of responsibilities with dbt:
 --   - the business ROLES and their privileges per database are declared in the YAML of
 --     the dbt projects (`vars: denodo: security:`) and created by `dbt build`;
---   - this file only creates the USERS: no business role, no GRANT on a database;
+--   - this file only creates the USERS: no business role, no GRANT on a data product;
 --   - the user -> role assignment lives in `80_user_roles.vql`, applied AFTER dbt
 --     (`python run_demo.py --post`): the roles do not exist before the first build.
 --
@@ -34,5 +34,19 @@ CREATE USER analyst_bob   '@PWD@' SHA512 'BI analyst';
 CREATE USER support_sarah '@PWD@' SHA512 'Customer support';
 CREATE USER dev_global    '@PWD@' SHA512 'Platform developer (umbrella role)';
 
--- The only assignment possible before dbt: the umbrella role already exists here.
+-- The only assignments possible before dbt: these roles already exist here.
 ALTER USER dev_global GRANT ROLE denodo_developer_global;
+
+-- Entry to the Data Marketplace (screens, REST API, and the Denodo MCP Server when it reads
+-- the AI context there). Denodo lets in the users who may CONNECT to the database named in
+-- the URL of the server in the Data Marketplace: `admin` here. The predefined roles
+-- data_catalog_* do not give it (measured with _exporter and _assisted_query). This role
+-- opens the door and nothing else: it gives access to no view, and no policy names it.
+CREATE ROLE data_marketplace_user 'Opens the Data Marketplace, gives access to no data';
+ALTER ROLE data_marketplace_user GRANT CONNECT ON admin;
+ALTER USER buyer_blue    GRANT ROLE data_marketplace_user;
+ALTER USER buyer_red     GRANT ROLE data_marketplace_user;
+ALTER USER rep_alice     GRANT ROLE data_marketplace_user;
+ALTER USER rep_ben       GRANT ROLE data_marketplace_user;
+ALTER USER analyst_bob   GRANT ROLE data_marketplace_user;
+ALTER USER support_sarah GRANT ROLE data_marketplace_user;

@@ -1,21 +1,75 @@
-# Governed data mesh on Denodo, as code
+# Ask a governed data mesh a question, on Denodo
 
-A complete, reproducible data mesh on Denodo Virtual DataPort: three independent data products, each one a dbt project, and a governance layer built on Denodo **Tags** and **Global Security Policies** that is declared once, versioned in git, and applied everywhere the data travels, including in products that consume other products.
+More and more people want to put their questions to an AI assistant in plain language, instead of waiting for a report or learning to write queries. The assistant finds the right data, queries it and answers in a few seconds. For a company, this raises two concerns:
 
-Verified live on Denodo VDP 9.4.7 (version 1) and 9.6.1 (version 2), see below.
+- **Will it tell people things they should not know?** In every company, some figures are reserved for some people: costs, margins, personal data, the customers of a colleague. An assistant plugged into all the data could hand them to anyone who asks nicely.
+- **Will it be right?** An assistant sees tables and columns. It does not know the habits of the house: how a margin is calculated, what an empty cell means, which figures are partial. It can be wrong, and sound certain.
 
-## Versions
+This repository is a complete, working example that addresses both, on a small fictitious company. It uses [Denodo](https://www.denodo.com), a platform that gives a single access point to data that stays in its original systems, and that decides who may see what.
 
-The example grows with Denodo: when a new release brings something useful to a governed data mesh, it is added here as a new version. Each version has its folder in `docs/`, with the same three documents, and only tells what it **adds**: read them in order. The documents of a version are not rewritten afterwards. The code is always that of the latest version.
+## The story
 
-| Version | What it adds | Verified on | Documents |
+A music company sells tracks from several record labels: Blue Note, Motown, Verve. Three teams share the work, and each one publishes its own data for the others to use:
+
+- the **catalogue** team publishes the tracks, with their selling price and what the company paid for them;
+- the **sales** team publishes the invoices and the customers;
+- the **reporting** team combines the two, for instance to give the sales and the margin of each label.
+
+Everybody works with this data, but not everybody may see all of it. What a track cost is sensitive: it reveals what was negotiated with a label. Two people will help us:
+
+- **Alice is a sales representative.** She looks after her own customers. She may see their invoices, not those of her colleagues, and never a purchase cost.
+- **Her colleague is a buyer, in charge of the Blue Note label.** They negotiate with Blue Note, so they may see all the sales and what the Blue Note tracks cost, but not what was agreed with the other labels.
+
+## One question, two answers
+
+Alice and the buyer open the same assistant, on the same data, and ask the same thing: ***"What margin did we make on each record label?"*** The margin is the selling price minus the purchase cost, so answering means touching the sensitive part.
+
+**Alice is told no:**
+
+> I can't give you the margin per record label. Your account doesn't have permission to use the view that holds it.
+
+This is the expected answer: a margin per label would tell her what the tracks cost, and the totals include the customers of her colleagues.
+
+**The buyer gets their own label, and an explanation for the others:**
+
+> | Label | Revenue (€) | Margin (€) |
+> |---|---|---|
+> | Blue Note | 3.87 | 1.87 |
+> | Motown | 1.29 | Not available |
+> | Verve | 2.97 | Not available |
+>
+> The margin for Motown and Verve is blank. A security policy masks it for your user account, so it isn't zero.
+
+The buyer sees the revenue of every label, but the margin of their own only. The assistant does not leave the gaps unexplained, and does not mistake them for zeros.
+
+These are real answers, shortened. The amounts are tiny because the example is: a handful of tracks and three invoices.
+
+## Why it works
+
+Nobody told the assistant who Alice is, or what she may see. Two things make it work, and both were in place before the assistant arrived:
+
+- **The rules follow the person.** The assistant reaches the data with the rights of whoever is asking. The rules written for people apply to it too, so it cannot reveal what that person may not see.
+- **The data explains itself.** The team that owns the data wrote, next to it, that an empty cost means "hidden", not "zero". Without that sentence, the assistant gave the buyer a total margin of 1.87, sure of itself, when the real one is 4.07. With it, it says that the figure is incomplete.
+
+The second point deserves attention. In that wrong total, no secret leaked and no rule was broken: the hidden costs had simply dropped out of the sum. A buyer could have taken a bad decision on it. Protecting the data is not enough, it also has to be explained.
+
+This repository contains everything behind these answers: the data, the rules, the explanations, and the link to the assistant. See it told step by step in the [walkthrough](docs/v3/02_walkthrough.md) or the [slides](docs/v3/01_walkthrough-deck.pptx), or [run it yourself](#ask-in-plain-language).
+
+## The road to these answers
+
+The assistant is the last step, and the easiest one. It can only be trusted on data that is already protected and explained, and that is where the work is. This example was built in that order: versions 1 and 2 are the two steps that lead to version 3.
+
+| Version | What it brings | Verified on | Documents |
 |---|---|---|---|
-| **v1** | The governed data mesh, in five steps: tested models, staging and published areas, roles, tags and Global Security Policies, a fourth product protected from day one | Denodo 9.4.7, dbt-core 1.12.6, dbt-denodo 1.0.0 | [walkthrough](docs/v1/02_walkthrough.md) ([Word](docs/v1/02_walkthrough.docx), [slides](docs/v1/01_walkthrough-deck.pptx)), [demo script](docs/v1/03_demo-script.md) ([Word](docs/v1/03_demo-script.docx)) |
-| **v2** | Step 6, the context for AI: what an assistant must know about each view, declared in dbt and pushed to the Data Marketplace (new in Denodo 9.6). And two leaks closed: the margin that gave the cost away, the totals that gave the other customers away | Denodo 9.6.1, dbt-core 1.12.8, dbt-denodo 1.1.1 | [walkthrough](docs/v2/02_walkthrough.md) ([Word](docs/v2/02_walkthrough.docx), [slides](docs/v2/01_walkthrough-deck.pptx)), [demo script](docs/v2/03_demo-script.md) ([Word](docs/v2/03_demo-script.docx)) |
+| **v1** | **Who may see what.** Each team publishes its data with a description, tests and an owner. The security rules are written once and apply everywhere, even to data published later | Denodo 9.4.7, dbt-core 1.12.6, dbt-denodo 1.0.0 | [walkthrough](docs/v1/02_walkthrough.md) ([Word](docs/v1/02_walkthrough.docx), [slides](docs/v1/01_walkthrough-deck.pptx)), [demo script](docs/v1/03_demo-script.md) ([Word](docs/v1/03_demo-script.docx)) |
+| **v2** | **What the data means.** Each team writes, next to its data, what an assistant must know to use it properly. Doing so revealed two leaks, now closed | Denodo 9.6.1, dbt-core 1.12.8, dbt-denodo 1.1.1 | [walkthrough](docs/v2/02_walkthrough.md) ([Word](docs/v2/02_walkthrough.docx), [slides](docs/v2/01_walkthrough-deck.pptx)), [demo script](docs/v2/03_demo-script.md) ([Word](docs/v2/03_demo-script.docx)) |
+| **v3** | **The goal: ask.** An assistant answers each person with their own rights, and we measured what the explanations of v2 change | Denodo 9.6.1, Denodo MCP Server 20261221, Claude Code 2.1.341 | [walkthrough](docs/v3/02_walkthrough.md) ([Word](docs/v3/02_walkthrough.docx), [slides](docs/v3/01_walkthrough-deck.pptx)), [demo script](docs/v3/03_demo-script.md) ([Word](docs/v3/03_demo-script.docx)) |
 
-New to the subject? Start with the walkthrough of v1: the example told step by step, without the technical detail. To replay v1 exactly as it is written, check out the code it was written for: `git checkout 3a05ab1` (there, its documents are directly in `docs/`). With the current code, the few results that differ are listed in the [demo script of v2](docs/v2/03_demo-script.md#reset).
+Each version has its folder in `docs/`, with the same three documents, and only tells what it adds. They are not rewritten afterwards, and the code is always that of the latest version. New to the subject? Start with the walkthrough of v1. To replay v1 exactly as it is written, check out the code it was written for: `git checkout 3a05ab1` (there, its documents are directly in `docs/`). With the current code, the few results that differ are listed in the [demo script of v2](docs/v2/03_demo-script.md#reset).
 
-## What it shows
+## What it is made of
+
+Three independent data products on Denodo Virtual DataPort, each one a dbt project, and a governance layer built on Denodo **Tags** and **Global Security Policies**, declared once, versioned in git, and applied everywhere the data travels.
 
 - **Data products as independent dbt projects.** Each product owns its databases, its published views, its contract and its access rules. No `ref()` crosses a project boundary.
 - **Governance declared, not clicked.** A product says *"this column is personal data"* (a tag in its YAML); the governance team says *"personal data is masked like this"* (a Global Security Policy). Neither needs to know the other.
@@ -315,6 +369,28 @@ python run_demo.py --render     # build/governance/*.vql, placeholders filled in
 
 Then run `build/governance/10`, `20`, `30` before the dbt builds, `80` and `82` to `86` after them.
 
+### Ask in plain language
+
+```bash
+python run_demo.py --ask "What margin did we make on each record label?"
+python run_demo.py --ask "What is our total margin?" --as buyer_blue --no-context   # without the AI context
+python run_demo.py --mcp     # keep the MCP Server running, to chat by hand
+```
+
+```mermaid
+flowchart LR
+    who(["rep_alice<br/>buyer_blue"]) -- "plain language" --> ai["AI assistant<br/>claude command line, no API key"]
+    ai --> mcp["Denodo MCP Server"]
+    mcp -- "query, with the login<br/>of the person" --> vdp["Denodo Virtual DataPort<br/><b>roles, tags, policies</b>"]
+    mcp -- "what the views mean" --> dm["Denodo Data Marketplace<br/><b>AI context</b>"]
+    repo["this repository<br/>dbt + governance as code"] -. deploys .-> vdp
+    repo -. deploys .-> dm
+```
+
+`--ask` puts the same question to an AI assistant as `rep_alice` and as `buyer_blue`, and prints the VQL it wrote and its answers. The assistant is the `claude` command line, with its own login (no API key), restricted to the tools of the Denodo MCP Server. The server is started for the time of the question, on this machine only, and connects to Denodo with the login of the account: the roles and the policies decide what the assistant sees. It reads the metadata in the Data Marketplace, where the AI context is; `--no-context` makes it read them in Virtual DataPort, where it is not. `--as` chooses the accounts, `--times` repeats, `--model` changes the model.
+
+It needs `java`, `claude`, and the Denodo MCP Server (release 20261130 or later, from the Denodo support site, not redistributed here) in `mcp_server_dir`. The questions and the rows returned are sent to the provider of the language model.
+
 ### A fourth data product
 
 ```bash
@@ -403,6 +479,10 @@ The identity of the caller comes from `GETSESSION('user')`, looked up in mapping
 
 ## Lessons worth keeping
 
+**A masked value silently shrinks a sum.** `NULL` drops out of `SUM`, so a buyer who adds up the margin gets the one of their own label, with nothing to say so. An assistant without the AI context presented it as the total five times out of five, next to the full revenue; with the *caveats* of `iv_sales`, it said five times out of five that the figure was partial. Masking protects the value, the context protects the conclusion.
+
+**The Data Marketplace has its own door.** It lets in the users who may `CONNECT` to the database named in the URL of its server (`admin` here), and the MCP Server fails with a 500 for the others when it reads its metadata there. The role `data_marketplace_user` gives that and nothing else. The predefined `data_catalog_exporter` and `data_catalog_assisted_query` do not.
+
 **A calculated column can give a masked one away.** `agg_sales_by_label` publishes the revenue and the margin; revenue minus margin is the cost. Motown has one unit sold, so its exact purchase cost could be read by accounts for which `cost_price` is masked. Measured on 9.6.1: the masking of `iv_sales.cost_price` does not reach `margin`, with or without the cache. The product therefore tags `margin` with `class_cost`, and publishes `label_id` with `scope_label`: without that key, the buyers' policy fails with *"Field not found"*. `run_demo.py --verify` checks it.
 
 **A row filter only works where its key is published.** The sales reps are filtered on `scope_customer`. `iv_invoice_line` was published without the customer: `rep_alice` read all 4 lines, and with the prices of `iv_catalog` she could rebuild the revenue of everyone. The view now publishes `customer_id` with its tag, and the existing policy filters it. In `agg_sales_by_label` the customer is gone, so there is nothing to filter: the view is tagged `class_all_customers` and refused to the sales reps. Adding the customer to the aggregate instead would have given the analyst the detail that `p_deny_sales_analyst` forbids.
@@ -438,9 +518,10 @@ The identity of the caller comes from `GETSESSION('user')`, looked up in mapping
 
 | Path | Content |
 |---|---|
+| `assistant.py` | the question in plain language: starts the Denodo MCP Server, asks `claude` as each account |
 | `marketplace.py` | the AI context: push, audit and removal, through the REST API of the Data Marketplace |
-| `run_demo.py` | deploy, `--dbt`, `--post` (or `--roles` then `--policies`), `--verify`, `--context`, `--add-product`, `--audit`, `--drop-policies`, `--teardown`, `--all` |
-| `docs/v1/`, `docs/v2/` | one folder per version (see [Versions](#versions)): the walkthrough (Markdown, Word, slides) and the demo script that replays it |
+| `run_demo.py` | deploy, `--dbt`, `--post` (or `--roles` then `--policies`), `--verify`, `--context`, `--ask`, `--mcp`, `--add-product`, `--audit`, `--drop-policies`, `--teardown`, `--all` |
+| `docs/v1/`, `docs/v2/`, `docs/v3/` | one folder per version (see [The road to these answers](#the-road-to-these-answers)): the walkthrough (Markdown, Word, slides) and the demo script that replays it |
 | `vdp_connect.py` | minimal JDBC connection helper, reads `dbt/profiles.yml` |
 | `gen_csv_vql.py` | generates the staging VQL from `data/*.csv` (types inferred) |
 | `dbt/profiles.example.yml` | configuration template: dbt profile and demo settings |

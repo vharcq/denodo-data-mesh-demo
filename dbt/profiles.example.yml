@@ -48,3 +48,7 @@ denodo:
       demo_users_password: Mesh-Demo-4u!
       # Denodo Data Marketplace, only used by `run_demo.py --context` (Denodo 9.6+)
       marketplace_url: http://localhost:9090/denodo-data-catalog
+      # Denodo MCP Server, unzipped (the folder that holds bin/, config/, lib/). Only used
+      # by `run_demo.py --ask` and `--mcp`. Release 20261130 or later: the first one that
+      # reads the Data Marketplace. Not redistributed here.
+      mcp_server_dir: drivers/denodo-mcp-server-9

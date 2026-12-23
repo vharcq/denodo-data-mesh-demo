@@ -104,6 +104,7 @@ Declared in [`governance/20_tags.vql`](governance/20_tags.vql), **without attach
 | `buyer`, `sales_rep`, `analyst`, `customer_support` | dbt, declared in each product that admits them | assigned in `governance/80_user_roles.vql` |
 | `chinook_music_developer`, `chinook_sales_developer`, `chinook_analytics_developer` | dbt, one per product: `CONNECT, METADATA` only | granted to `denodo_developer_global` through `granted_to` |
 | `denodo_developer_global` | `governance/30_users.vql`: a pre-existing umbrella role that holds real people | `dev_global` |
+| `data_marketplace_user` | `governance/30_users.vql`: opens the Data Marketplace (`CONNECT` on `admin`), gives access to no data | the six business accounts |
 
 ## What this register does not describe
 

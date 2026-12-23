@@ -49,7 +49,7 @@ def load_profile(path=PROFILES_FILE):
                  "Copy denodo-vdp-jdbcdriver.jar from your Denodo installation "
                  "(<DENODO_HOME>/tools/client-drivers/jdbc/) and set jdbc_jar.")
     return {**{k: str(cfg[k]) for k in REQUIRED}, "jdbc_jar": jar, "target": target,
-            "marketplace_url": cfg.get("marketplace_url")}
+            "marketplace_url": cfg.get("marketplace_url"), "mcp_server_dir": cfg.get("mcp_server_dir")}
 
 
 ENV = load_profile()
@@ -62,6 +62,18 @@ def load_marketplace_url():
         sys.exit(f"{PROFILES_FILE} [{ENV['target']}]: marketplace_url is missing "
                  "(see dbt/profiles.example.yml)")
     return url
+
+
+def load_mcp_server_dir():
+    """`mcp_server_dir` of the same target. Only `run_demo.py --ask` and `--mcp` need it."""
+    path = ENV.get("mcp_server_dir")
+    if not path:
+        sys.exit(f"{PROFILES_FILE} [{ENV['target']}]: mcp_server_dir is missing "
+                 "(see dbt/profiles.example.yml)")
+    path = path if os.path.isabs(path) else os.path.join(ROOT, path)
+    if not os.path.isdir(os.path.join(path, "lib")):
+        sys.exit(f"Denodo MCP Server not found: no lib/ folder in {path}")
+    return path
 
 
 def connect(user, password, database):
