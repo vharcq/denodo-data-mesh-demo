@@ -28,6 +28,11 @@ CREATE OR REPLACE TAG scope_customer DESCRIPTION = 'Customer key used for filter
 -- Tag set on the WHOLE view -> attached to chinook_analytics.iv_sales by dbt.
 CREATE OR REPLACE TAG class_confidential DESCRIPTION = 'Confidential view (restricted access)';
 
+-- figures over ALL customers: forbidden to a role that only sees its own customers. The
+-- row filter on scope_customer cannot apply there: the customer is no longer in the view.
+-- Tag set on the WHOLE view -> attached to chinook_analytics.agg_sales_by_label by dbt.
+CREATE OR REPLACE TAG class_all_customers DESCRIPTION = 'Figures over all customers (restricted access)';
+
 -- personal data (e-mail): tagged on the published GOLD column. The source bv_customer
 -- lives in chinook_sales_staging (never exposed): governance lives in the gold.
 -- -> attached to chinook_sales.iv_invoices.email by dbt.

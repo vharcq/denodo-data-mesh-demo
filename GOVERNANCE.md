@@ -7,6 +7,7 @@ The `governance/` folder is the **governance project**, shared by all data produ
 | the **tags** (the sensitivity vocabulary) | the **attachment** of a tag to one of its columns or views |
 | the **policies** (one rule per category) | its **roles** and their privileges on *its* databases |
 | the **users** and the **umbrella roles** (`denodo_developer_global`): they pre-exist every product and hold real people | plugs its own developer role into an umbrella role (`granted_to`), never creates or changes it |
+| the **vocabulary of the AI context** (which kinds of context exist) | the **texts** of that context, for each view it publishes |
 | the **identity mappings** read by the policies | |
 
 The tag is the only point of contact: the product says *"this column is personal data"*, the governance says *"personal data is masked like this"*. Neither needs to know the other.
@@ -19,11 +20,12 @@ Two families, because a policy cites them in two different places: `class_` says
 
 | Tag | Meaning | Attached by | Where |
 |---|---|---|---|
-| `class_cost` | purchase cost, confidential | music product | `iv_catalog.cost_price` |
+| `class_cost` | purchase cost, confidential, and what gives it away | music and analytics products | `iv_catalog.cost_price`, `agg_sales_by_label.margin` |
 | `class_pii` | personal data (GDPR) | sales product | `iv_invoices.email` |
 | `class_confidential` | transactional detail view, restricted access | analytics product | `iv_sales` (whole view) |
-| `scope_label` | scope key: the labels a buyer manages | music product | `iv_catalog.label_id` |
-| `scope_customer` | scope key: the customers of a sales rep | sales product | `iv_invoices.customer_id` |
+| `class_all_customers` | figures over all customers | analytics product | `agg_sales_by_label` (whole view) |
+| `scope_label` | scope key: the labels a buyer manages | music and analytics products | `iv_catalog.label_id`, `agg_sales_by_label.label_id` |
+| `scope_customer` | scope key: the customers of a sales rep | sales product | `iv_invoices.customer_id`, `iv_invoice_line.customer_id` |
 
 Declared in [`governance/20_tags.vql`](governance/20_tags.vql), **without attachment**, on purpose: attachments live with the views, in the dbt projects, because they live and die with them.
 
@@ -84,6 +86,17 @@ Declared in [`governance/20_tags.vql`](governance/20_tags.vql), **without attach
 | **Effect** | execution **denied**: a privilege error, not redacted data |
 | **Implemented in** | [`governance/86_policy_deny.vql`](governance/86_policy_deny.vql) |
 
+### `p_deny_totals_salesrep`
+
+| | |
+|---|---|
+| **Intent** | a sales rep only sees their own customers, so not a total that contains the others |
+| **Category** | `class_all_customers` |
+| **Audience** | `sales_rep` |
+| **Effect** | execution **denied** |
+| **Why this form** | once the figures are added up, the customer is no longer in the view: `p_salesrep_own_customers` has nothing to filter on |
+| **Implemented in** | [`governance/86_policy_deny.vql`](governance/86_policy_deny.vql) |
+
 ## Roles
 
 | Role | Created by | Members |
@@ -107,5 +120,6 @@ python run_demo.py            # platform + governance (0* to 7*)
 python run_demo.py --dbt      # dbt build, the three products
 python run_demo.py --post     # governance (8*)
 python run_demo.py --verify   # who sees what
+python run_demo.py --context  # AI context -> Data Marketplace (9.6+)
 python run_demo.py --audit    # server vs this folder
 ```

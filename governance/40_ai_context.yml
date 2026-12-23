@@ -1,0 +1,28 @@
+# The AI context vocabulary: WHICH business context a data product may give to an LLM.
+# Same split as the tags (20_tags.vql): the vocabulary is declared here, once, by the
+# governance; the VALUES are declared by each product, next to its published views, under
+# `config: meta: ai_context:` in dbt/*/models/marts/_models.yml.
+#
+# Pushed to the Denodo Data Marketplace by `python run_demo.py --context` as one property
+# group with "Include in AI context" enabled (Denodo 9.6 or later).
+#
+# /!\ These texts are sent to the LLM provider configured in the Data Marketplace: never
+# write a confidential value here.
+group:
+  name: AI context
+  description: "Business context given to the Denodo Assistant and to AI tools. Declared in git: do not edit here."
+
+# The key is what a product writes in its YAML; `name` is what the Data Marketplace shows.
+properties:
+  grain:
+    name: Grain
+    description: "What one row represents, and how to count without duplicates."
+  business_rules:
+    name: Business rules
+    description: "How the measures are calculated."
+  caveats:
+    name: Caveats
+    description: "What a value does not mean, and what must not be done with it."
+  prefer_instead:
+    name: Prefer instead
+    description: "Which published view answers better, and for which question."

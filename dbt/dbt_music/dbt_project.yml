@@ -40,6 +40,7 @@ vars:
       - scope_customer
       - class_pii
       - class_confidential
+      - class_all_customers
 
     # DATABASE <-> ROLE. Role-centric: a role covers BOTH databases of the product and
     # carries its memberships. See denodo_custom_macros.sql -> denodo_apply_roles.

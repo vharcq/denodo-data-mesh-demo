@@ -18,6 +18,14 @@ models:
     config:
       contract:
         enforced: true
+      # Business context for the LLMs, pushed to the Data Marketplace by
+      # `run_demo.py --context`. Allowed keys: governance/40_ai_context.yml.
+      # /!\ Sent to the LLM provider: no confidential value here.
+      meta:
+        ai_context:
+          grain: "One row per invoice. A customer with several invoices has several rows: count customers with COUNT(DISTINCT customer_id)."
+          caveats: "The view has neither an invoice date nor an amount: a question about a period cannot be answered. A NULL email means that it is masked for the current user, not that the customer has none. A sales rep only sees the invoices of their own customers, so a total may be partial."
+          prefer_instead: "For the activity per customer, use be_customer. For the revenue, use chinook_analytics.iv_sales."
     columns:
       - name: invoice_id
         data_type: integer
@@ -42,6 +50,15 @@ models:
     config:
       contract:
         enforced: true
+      # Business context for the LLMs, pushed to the Data Marketplace by
+      # `run_demo.py --context`. Allowed keys: governance/40_ai_context.yml.
+      # /!\ Sent to the LLM provider: no confidential value here.
+      meta:
+        ai_context:
+          grain: "One row per track sold on an invoice. An invoice has several rows: count invoices with COUNT(DISTINCT invoice_id)."
+          business_rules: "Units sold = SUM(quantity), not the number of rows. The name of the customer is in iv_invoices, joined on invoice_id."
+          caveats: "The view has no price: revenue and margin cannot be calculated from it. A sales rep only sees the lines of their own customers, so a total may be partial."
+          prefer_instead: "For the track title, the label, the price or the revenue, use chinook_analytics.iv_sales, which already has the joins."
     columns:
       - name: line_id
         data_type: integer
@@ -55,6 +72,11 @@ models:
               arguments:
                 to: ref('iv_invoices')
                 field: invoice_id
+      - name: customer_id
+        data_type: integer
+        description: "Identifier of the customer who was invoiced."
+        config:
+          tags: [scope_customer]
       - name: track_id
         data_type: integer
         description: "Track sold. Refers to iv_catalog.track_id of the Music data product."
@@ -67,6 +89,15 @@ models:
     config:
       contract:
         enforced: true
+      # Business context for the LLMs, pushed to the Data Marketplace by
+      # `run_demo.py --context`. Allowed keys: governance/40_ai_context.yml.
+      # /!\ Sent to the LLM provider: no confidential value here.
+      meta:
+        ai_context:
+          grain: "One row per customer who bought at least once. A customer without any purchase is not in the view."
+          business_rules: "invoice_count = number of distinct invoices of the customer. units_bought = sum of the quantities of all their invoice lines."
+          caveats: "units_bought is a number of units, not an amount: the best customer in units is not necessarily the best in revenue. A NULL email means that it is masked for the current user, not that the customer has none. A sales rep only sees their own customers."
+          prefer_instead: "For the revenue per customer, use chinook_analytics.iv_sales."
     columns:
       - name: customer_id
         data_type: integer

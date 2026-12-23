@@ -22,6 +22,15 @@ models:
     config:
       contract:
         enforced: true
+      # Business context for the LLMs, pushed to the Data Marketplace by
+      # `run_demo.py --context`. Allowed keys: governance/40_ai_context.yml.
+      # /!\ Sent to the LLM provider: no confidential value here.
+      meta:
+        ai_context:
+          grain: "One row per track. Count albums, artists or labels with COUNT(DISTINCT ...)."
+          business_rules: "Margin per unit = unit_price - cost_price. The label is the label of the artist, not of the album or of the track."
+          caveats: "A NULL cost_price means that the cost is masked for the current user by a security policy, not that it is zero: never replace it with 0. This view lists what can be sold, not what was sold: a track that is here may have no sale."
+          prefer_instead: "For sales, quantities or revenue per track, use chinook_analytics.iv_sales."
     columns:
       - name: track_id
         data_type: integer

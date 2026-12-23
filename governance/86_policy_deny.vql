@@ -14,3 +14,13 @@ CREATE OR REPLACE GLOBAL_SECURITY_POLICY p_deny_sales_analyst
   AUDIENCE    ( ANY ROLES ( analyst ) )
   ELEMENTS    ( VIEWS TAGGED ANY ( class_confidential ) )
   RESTRICTION ( DENY );
+
+-- Second DENY: a sales rep only sees the invoices of THEIR customers (82_policies.vql). A
+-- total over all customers would give them the revenue of the others. It cannot be filtered
+-- (the customer is no longer in the view), so it is refused.
+CREATE OR REPLACE GLOBAL_SECURITY_POLICY p_deny_totals_salesrep
+  DESCRIPTION = 'Sales rep: access denied to the figures over all customers (class_all_customers)'
+  ENABLED = TRUE
+  AUDIENCE    ( ANY ROLES ( sales_rep ) )
+  ELEMENTS    ( VIEWS TAGGED ANY ( class_all_customers ) )
+  RESTRICTION ( DENY );

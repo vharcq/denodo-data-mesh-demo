@@ -21,7 +21,7 @@ About ten minutes of commands. Count twenty-five to thirty minutes with the expl
 
 ## Before you start
 
-- The setup of the [README](../README.md#setup) is done: both repositories ([denodo-data-mesh-demo](https://github.com/vharcq/denodo-data-mesh-demo) and [dbt-denodo-extras](https://github.com/vharcq/dbt-denodo-extras)) cloned side by side, `dbt/profiles.yml` filled in, the Python environment active (`dbt --version` answers).
+- The setup of the [README](../../README.md#setup) is done: both repositories ([denodo-data-mesh-demo](https://github.com/vharcq/denodo-data-mesh-demo) and [dbt-denodo-extras](https://github.com/vharcq/dbt-denodo-extras)) cloned side by side, `dbt/profiles.yml` filled in, the Python environment active (`dbt --version` answers).
 - One terminal, opened in the folder of this repository, with a font large enough to be read from the back of the room.
 - Design Studio open in a browser, logged in as an administrator, with the VQL Shell open (*Tools > VQL Shell*).
 - A second browser window, in private mode, on the Design Studio login page: it is where you log in as the demo accounts (steps 3 and 4). Their password is `demo_users_password` in `dbt/profiles.yml`.

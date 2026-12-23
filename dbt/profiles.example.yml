@@ -46,3 +46,5 @@ denodo:
       # default password policy wants upper + lower case, a digit, a special
       # character, and no 3 consecutive digits.
       demo_users_password: Mesh-Demo-4u!
+      # Denodo Data Marketplace, only used by `run_demo.py --context` (Denodo 9.6+)
+      marketplace_url: http://localhost:9090/denodo-data-catalog

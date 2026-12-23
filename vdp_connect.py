@@ -48,10 +48,20 @@ def load_profile(path=PROFILES_FILE):
         sys.exit(f"JDBC driver not found: {jar}\n"
                  "Copy denodo-vdp-jdbcdriver.jar from your Denodo installation "
                  "(<DENODO_HOME>/tools/client-drivers/jdbc/) and set jdbc_jar.")
-    return {**{k: str(cfg[k]) for k in REQUIRED}, "jdbc_jar": jar, "target": target}
+    return {**{k: str(cfg[k]) for k in REQUIRED}, "jdbc_jar": jar, "target": target,
+            "marketplace_url": cfg.get("marketplace_url")}
 
 
 ENV = load_profile()
+
+
+def load_marketplace_url():
+    """`marketplace_url` of the same target. Only `run_demo.py --context` needs it."""
+    url = ENV.get("marketplace_url")
+    if not url:
+        sys.exit(f"{PROFILES_FILE} [{ENV['target']}]: marketplace_url is missing "
+                 "(see dbt/profiles.example.yml)")
+    return url
 
 
 def connect(user, password, database):

@@ -19,6 +19,15 @@ models:
       tags: [class_confidential]
       contract:
         enforced: true
+      # Business context for the LLMs, pushed to the Data Marketplace by
+      # `run_demo.py --context`. Allowed keys: governance/40_ai_context.yml.
+      # /!\ Sent to the LLM provider: no confidential value here.
+      meta:
+        ai_context:
+          grain: "One row per invoice line, so an invoice has several rows. Count invoices with COUNT(DISTINCT invoice_id)."
+          business_rules: "Revenue = quantity * unit_price. Margin = quantity * (unit_price - cost_price)."
+          caveats: "A NULL cost_price means that the cost is masked for the current user by a security policy, not that it is zero. Never replace it with 0: exclude those rows from a margin and say so."
+          prefer_instead: "For units sold, revenue or margin per record label over all customers, use agg_sales_by_label. It is refused to the sales representatives, who only see their own customers: for them, aggregate iv_sales."
     columns:
       - name: invoice_id
         data_type: integer
@@ -52,7 +61,24 @@ models:
 
   - name: agg_sales_by_label
     description: "Sales summary per record label: units sold, revenue and margin. Materialized in the Denodo cache (CACHE FULL), refreshed by dbt. Published by the Analytics data product."
+    config:
+      # Totals over all customers: a sales rep, who only sees their own, is refused.
+      tags: [class_all_customers]
+      # Business context for the LLMs, pushed to the Data Marketplace by
+      # `run_demo.py --context`. Allowed keys: governance/40_ai_context.yml.
+      # /!\ Sent to the LLM provider: no confidential value here.
+      meta:
+        ai_context:
+          grain: "One row per record label with at least one sale. A label without any sale is not in the view."
+          business_rules: "revenue = sum of quantity * unit_price. margin = sum of quantity * (unit_price - cost_price). Margin rate = margin / revenue: for several labels, divide the sums, never average the rates."
+          caveats: "A NULL margin means that it is masked for the current user by a security policy, not that it is zero: never replace it with 0. The figures come from a cache, loaded at the last deployment: recent sales may be missing. They cover all customers. The view has no detail per customer, invoice or track."
+          prefer_instead: "For a detail per customer, invoice or track, use iv_sales."
     columns:
+      - name: label_id
+        description: "Identifier of the record label. Unique."
+        config:
+          tags: [scope_label]
+        data_tests: [unique, not_null]
       - name: label_name
         description: "Name of the record label. Unique."
         data_tests: [unique, not_null]
@@ -62,4 +88,8 @@ models:
         description: "Total revenue for the label, in euros: sum of quantity x unit price."
         data_tests: [not_null]
       - name: margin
-        description: "Total margin for the label, in euros: revenue minus purchase cost."
+        description: "Total margin for the label, in euros: revenue minus purchase cost. Confidential."
+        config:
+          # revenue - margin = cost: the margin is as confidential as the cost itself.
+          # The masking of iv_sales.cost_price does not reach this calculated column.
+          tags: [class_cost]

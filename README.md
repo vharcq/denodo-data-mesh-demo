@@ -2,15 +2,25 @@
 
 A complete, reproducible data mesh on Denodo Virtual DataPort: three independent data products, each one a dbt project, and a governance layer built on Denodo **Tags** and **Global Security Policies** that is declared once, versioned in git, and applied everywhere the data travels, including in products that consume other products.
 
-Verified live on Denodo VDP 9.4.7, dbt-core 1.12.6, dbt-denodo 1.0.0.
+Verified live on Denodo VDP 9.4.7 (version 1) and 9.6.1 (version 2), see below.
 
-New to the subject? Start with the [walkthrough](docs/02_walkthrough.md) ([Word](docs/02_walkthrough.docx), [slides](docs/01_walkthrough-deck.pptx)): the same example told in five steps, without the technical detail. The [demo script](docs/03_demo-script.md) replays it command by command.
+## Versions
+
+The example grows with Denodo: when a new release brings something useful to a governed data mesh, it is added here as a new version. Each version has its folder in `docs/`, with the same three documents, and only tells what it **adds**: read them in order. The documents of a version are not rewritten afterwards. The code is always that of the latest version.
+
+| Version | What it adds | Verified on | Documents |
+|---|---|---|---|
+| **v1** | The governed data mesh, in five steps: tested models, staging and published areas, roles, tags and Global Security Policies, a fourth product protected from day one | Denodo 9.4.7, dbt-core 1.12.6, dbt-denodo 1.0.0 | [walkthrough](docs/v1/02_walkthrough.md) ([Word](docs/v1/02_walkthrough.docx), [slides](docs/v1/01_walkthrough-deck.pptx)), [demo script](docs/v1/03_demo-script.md) ([Word](docs/v1/03_demo-script.docx)) |
+| **v2** | Step 6, the context for AI: what an assistant must know about each view, declared in dbt and pushed to the Data Marketplace (new in Denodo 9.6). And two leaks closed: the margin that gave the cost away, the totals that gave the other customers away | Denodo 9.6.1, dbt-core 1.12.8, dbt-denodo 1.1.1 | [walkthrough](docs/v2/02_walkthrough.md) ([Word](docs/v2/02_walkthrough.docx), [slides](docs/v2/01_walkthrough-deck.pptx)), [demo script](docs/v2/03_demo-script.md) ([Word](docs/v2/03_demo-script.docx)) |
+
+New to the subject? Start with the walkthrough of v1: the example told step by step, without the technical detail. To replay v1 exactly as it is written, check out the code it was written for: `git checkout 3a05ab1` (there, its documents are directly in `docs/`). With the current code, the few results that differ are listed in the [demo script of v2](docs/v2/03_demo-script.md#reset).
 
 ## What it shows
 
 - **Data products as independent dbt projects.** Each product owns its databases, its published views, its contract and its access rules. No `ref()` crosses a project boundary.
 - **Governance declared, not clicked.** A product says *"this column is personal data"* (a tag in its YAML); the governance team says *"personal data is masked like this"* (a Global Security Policy). Neither needs to know the other.
-- **Policies follow the data across databases.** Denodo inspects every view of the query tree, in every database, when it applies Global Security Policies. The consumption product declares no rule of its own and still enforces all of them.
+- **Policies follow the data across databases.** Denodo inspects every view of the query tree, in every database, when it applies Global Security Policies. The consumption product writes no rule of its own and still enforces them. One thing remains its job: tagging what it *calculates* from protected data (see "Lessons worth keeping").
+- **Context for AI, declared like the rest.** What an assistant must know about a view is written next to it, and pushed to the Data Marketplace (Denodo 9.6 or later).
 - **Drift made visible.** Two audits report what was changed by hand on the server and is not in the repository.
 
 ## Architecture
@@ -136,7 +146,7 @@ Denodo virtualizes and serves the data. dbt adds what a software project expects
 | `relationships` | `stg_invoice_line.invoice_id` → `stg_invoice.invoice_id`; a track points to an album, an album to an artist, an artist to a label | no orphan row: referential integrity across views |
 | singular (a SQL file in `tests/`) | `assert_cost_below_unit_price`: no track is bought more expensive than it is sold | a business rule, written as a query that must return zero rows |
 
-Measured: an invoice line pointing to invoice 99, which does not exist, was added to `data/invoice_line.csv`. Both `relationships` tests of the sales project failed (*"Got 1 result, configured to fail if != 0"*). In a `dbt build`, a failed test also stops the models built on top of it, so a published view is not rebuilt on broken data. A full build of the three projects is 53 steps (21 for music, 24 for sales, 8 for analytics): 13 models, 37 tests and the role hook of each project.
+Measured: an invoice line pointing to invoice 99, which does not exist, was added to `data/invoice_line.csv`. Both `relationships` tests of the sales project failed (*"Got 1 result, configured to fail if != 0"*). In a `dbt build`, a failed test also stops the models built on top of it, so a published view is not rebuilt on broken data. A full build of the three projects is 55 steps (21 for music, 24 for sales, 10 for analytics): 13 models, 39 tests and the role hook of each project.
 
 **Contracts on what is published.** Each published view declares its columns and types with `contract: enforced: true`. A change that removes or renames a published column fails the build at the producer, with a diff, instead of breaking a consumer's report later.
 
@@ -151,6 +161,19 @@ Measured: an invoice line pointing to invoice 99, which does not exist, was adde
 ```
 
 With `+persist_docs` in `dbt_project.yml`, dbt writes them into Denodo on every build (`ALTER VIEW … DESCRIPTION` for the view, `ALTER COLUMN … ADD (DESCRIPTION = …)` for its columns). They are then stored on the view itself, which is where Design Studio, the Denodo Data Catalog, BI tools and the Denodo MCP Server read descriptions from. Without it, a description typed by hand in Design Studio would be wiped by the next build, because the view is re-created from its definition.
+
+**Context for the LLMs, declared the same way.** A description says what a column is; an LLM that writes queries also needs to know how to count, how to calculate and what not to do. The governance declares which kinds of context exist (`governance/40_ai_context.yml`), and each product fills them in under `config: meta: ai_context:`, next to its view:
+
+```yaml
+  - name: iv_sales
+    config:
+      meta:
+        ai_context:
+          grain: "One row per invoice line, so an invoice has several rows. Count invoices with COUNT(DISTINCT invoice_id)."
+          caveats: "A NULL cost_price means that the cost is masked for the current user by a security policy, not that it is zero. [...]"
+```
+
+`python run_demo.py --context` pushes them to the Denodo Data Marketplace, as a property group with *Include in AI context* enabled (Denodo 9.6 or later). Assisted Query then sends them to the LLM with the metadata of the view, so never write a confidential value there. Measured on 9.6.1: the values survive a `dbt build` of the view and a new synchronization of the Data Marketplace, so the push is only needed when a text changes.
 
 **Lineage and documentation.** `dbt docs generate` (in any of the three `dbt/dbt_*` folders, with `--profiles-dir .. --target demo-odbc`) produces the dependency graph and the data dictionary from the models themselves, so they never lag behind what is deployed.
 
@@ -203,9 +226,10 @@ Measured with non-administrator accounts (administrators are never filtered by G
 | Rule | Policy | Mechanism | Measured result |
 |---|---|---|---|
 | Purchase cost, secure by default | `p_cost_default_deny` + `p_buyer_cost_mask` on `class_cost`, keyed by `scope_label` | column masking (the value is returned as `NULL`) | `buyer_blue` sees the cost of the 4 Blue Note tracks only, `buyer_red` of the 2 Motown tracks only, `analyst_bob` never; all of them see the 7 tracks |
-| Sales rep, own customers only | `p_salesrep_own_customers`, keyed by `scope_customer` | row filtering | `rep_alice` sees invoices 1 and 2, `rep_ben` invoice 3 |
+| Sales rep, own customers only | `p_salesrep_own_customers`, keyed by `scope_customer` | row filtering | `rep_alice` sees invoices 1 and 2 and their 3 lines, `rep_ben` invoice 3 and its line |
 | Personal data | `p_mask_email_pii` on `class_pii` | masking, with an exception in the audience | e-mail masked for the analyst and the sales reps, in clear for `support_sarah` (customer support) |
 | Confidential detail | `p_deny_sales_analyst` on `class_confidential` | `DENY` | `analyst_bob` gets *"The user does not have privileges to execute view 'iv_sales'"* |
+| Totals over all customers | `p_deny_totals_salesrep` on `class_all_customers` | `DENY` | `rep_alice` gets *"The user does not have privileges to execute view 'agg_sales_by_label'"* |
 | Staging isolation | none needed: privileges | no `CONNECT` on staging | `buyer_blue` gets *"Insufficient privileges to connect to the database 'chinook_music_staging'"* |
 
 **Across databases.** The cost tag lives on `chinook_music.iv_catalog`. Querying `chinook_analytics.iv_sales`, another database built by another dbt project, `buyer_blue` still sees the cost in clear on Blue Note lines and `NULL` elsewhere. `be_customer` carries no tag at all and inherits the e-mail masking and the sales-rep row filter the same way.
@@ -257,18 +281,19 @@ One command:
 python run_demo.py --all
 ```
 
-or the four steps it chains:
+or the five steps it chains:
 
 ```bash
 python run_demo.py            # 1. VQL: platform/ + governance/ (files 0* to 7*)
 python run_demo.py --dbt      # 2. dbt build: music, then sales, then analytics
 python run_demo.py --post     # 3. VQL: governance/8* (user -> role, policies)
 python run_demo.py --verify   # 4. who sees what, account by account
+python run_demo.py --context  # 5. AI context -> Data Marketplace (Denodo 9.6+, needs `marketplace_url`)
 ```
 
 **Why step 3 exists.** Roles are declared in each product's `dbt_project.yml` and created by `dbt build`. Assigning a user to a role, and the `AUDIENCE` of a policy, both name roles, and a policy refuses to be created when its roles do not exist yet. Everything that depends on roles is therefore numbered `8*` and applied after the first build.
 
-Expected: `dbt_music` 21 PASS, `dbt_sales` 24 PASS, `dbt_analytics` 8 PASS (models, tests and hooks).
+Expected: `dbt_music` 21 PASS, `dbt_sales` 24 PASS, `dbt_analytics` 10 PASS (models, tests and hooks).
 
 Step 3 can be taken in two moves, to see what the roles give alone and what the policies add, and `--dbt` can build a single project:
 
@@ -281,7 +306,7 @@ python run_demo.py --dbt dbt_sales   #     build one data product
 
 With the roles alone, the staging databases are refused to consumers but every account that enters a published database reads everything in it: both sales reps see the three invoices, and the analyst reads the e-mails and the costs.
 
-To run the governance by hand instead, one file at a time in the VQL Shell of Design Studio (what the [demo script](docs/03_demo-script.md) does):
+To run the governance by hand instead, one file at a time in the VQL Shell of Design Studio (what the [demo script of v1](docs/v1/03_demo-script.md) does):
 
 ```bash
 python run_demo.py --platform   # platform/ only: databases, sources, base views
@@ -378,6 +403,10 @@ The identity of the caller comes from `GETSESSION('user')`, looked up in mapping
 
 ## Lessons worth keeping
 
+**A calculated column can give a masked one away.** `agg_sales_by_label` publishes the revenue and the margin; revenue minus margin is the cost. Motown has one unit sold, so its exact purchase cost could be read by accounts for which `cost_price` is masked. Measured on 9.6.1: the masking of `iv_sales.cost_price` does not reach `margin`, with or without the cache. The product therefore tags `margin` with `class_cost`, and publishes `label_id` with `scope_label`: without that key, the buyers' policy fails with *"Field not found"*. `run_demo.py --verify` checks it.
+
+**A row filter only works where its key is published.** The sales reps are filtered on `scope_customer`. `iv_invoice_line` was published without the customer: `rep_alice` read all 4 lines, and with the prices of `iv_catalog` she could rebuild the revenue of everyone. The view now publishes `customer_id` with its tag, and the existing policy filters it. In `agg_sales_by_label` the customer is gone, so there is nothing to filter: the view is tagged `class_all_customers` and refused to the sales reps. Adding the customer to the aggregate instead would have given the analyst the detail that `p_deny_sales_analyst` forbids.
+
 **Keep the object, replace its definition.** The `view` materialization of `dbt-denodo-extras` issues a `CREATE OR REPLACE VIEW`, the same statement Design Studio issues. The object keeps its internal identity, and with it its tags, its view-level privileges and the views that depend on it, including in other databases built by other projects. That is what makes rebuilding a producer safe for the governance and for its consumers.
 
 **But the definition is replaced.** Whatever is part of the definition and is not declared in dbt is lost on the next build. Declare descriptions in the YAML with `+persist_docs: {relation: true, columns: true}`: they are written to Denodo on every build (where the Data Catalog, BI tools and the Denodo MCP Server read them), and the tags are untouched.
@@ -409,14 +438,15 @@ The identity of the caller comes from `GETSESSION('user')`, looked up in mapping
 
 | Path | Content |
 |---|---|
-| `run_demo.py` | deploy, `--dbt`, `--post` (or `--roles` then `--policies`), `--verify`, `--add-product`, `--audit`, `--drop-policies`, `--teardown`, `--all` |
-| `docs/` | the walkthrough in five steps (Markdown, Word, slides) and the demo script that replays it |
+| `marketplace.py` | the AI context: push, audit and removal, through the REST API of the Data Marketplace |
+| `run_demo.py` | deploy, `--dbt`, `--post` (or `--roles` then `--policies`), `--verify`, `--context`, `--add-product`, `--audit`, `--drop-policies`, `--teardown`, `--all` |
+| `docs/v1/`, `docs/v2/` | one folder per version (see [Versions](#versions)): the walkthrough (Markdown, Word, slides) and the demo script that replays it |
 | `vdp_connect.py` | minimal JDBC connection helper, reads `dbt/profiles.yml` |
 | `gen_csv_vql.py` | generates the staging VQL from `data/*.csv` (types inferred) |
 | `dbt/profiles.example.yml` | configuration template: dbt profile and demo settings |
 | `data/` | the CSV sources |
 | `platform/` | `00_databases.vql` (the 6 databases), `10_music_staging.vql`, `12_sales_staging.vql` (generated) |
-| `governance/` | `10_security_staging.vql` (identity mappings, generated), `20_tags.vql`, `30_users.vql`, then after dbt `80_user_roles.vql`, `82_policies.vql`, `84_policies_pii.vql`, `86_policy_deny.vql` |
+| `governance/` | `10_security_staging.vql` (identity mappings, generated), `20_tags.vql`, `30_users.vql`, `40_ai_context.yml` (the vocabulary of the AI context), then after dbt `80_user_roles.vql`, `82_policies.vql`, `84_policies_pii.vql`, `86_policy_deny.vql` |
 | `dbt/profiles.yml` | one profile for the three projects, credentials from the environment |
 | `dbt/dbt_music/`, `dbt/dbt_sales/`, `dbt/dbt_analytics/` | the three data products; `models/staging/` is never exposed, `models/marts/` is published |
 | `dbt/dbt_finance/` | the fourth data product, built only by `--add-product` |

@@ -39,6 +39,7 @@ vars:
       - scope_customer
       - class_pii
       - class_confidential
+      - class_all_customers
 
     # DATABASE <-> ROLE (see denodo_custom_macros.sql -> denodo_apply_roles).
     security:

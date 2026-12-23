@@ -15,8 +15,10 @@ This script deploys the first two; the views (and the roles) come from dbt.
                                     #    (--dbt dbt_sales builds one project)
     python run_demo.py --post       # 3. VQL: governance/8* (user -> role, policies)
     python run_demo.py --verify     # 4. who sees what, per account
+    python run_demo.py --context    # 5. AI context of the published views -> Data
+                                    #    Marketplace (Denodo 9.6+, `marketplace_url`)
 
-For the demo by hand (docs/03_demo-script.md), the governance VQL goes through the VQL
+For the demo by hand (docs/v1/03_demo-script.md), the governance VQL goes through the VQL
 Shell of Design Studio, one file at a time:
 
     python run_demo.py --platform   # platform/ only: databases, sources, base views
@@ -52,6 +54,7 @@ import shutil
 import subprocess
 import sys
 
+import marketplace
 from vdp_connect import ENV, ROOT, connect, connect_admin, statements
 
 DATA_DIR = os.path.join(ROOT, "data").replace("\\", "/")
@@ -224,6 +227,9 @@ def audit():
             print(f"  {f}")
         print("-" * 66 + f"\n{len(findings)} finding(s). Report only: nothing was modified.")
 
+    if ENV["marketplace_url"]:
+        marketplace.audit()
+
     # The other way round: what each data product declares vs the server.
     cur = connect_admin().cursor()
     cur.execute("LIST DATABASES")
@@ -283,11 +289,25 @@ def verify():
     print("\n----- Cross-database: the same rule applies through chinook_analytics.iv_sales -----")
     run("buyer_blue", "chinook_analytics", sales, "iv_sales (cost masked outside Blue Note)")
 
+    # revenue - margin = cost: with a single unit sold (Motown), the margin gives the exact
+    # purchase cost away. It must be masked wherever the cost is.
+    agg = "SELECT label_name, units_sold, revenue, margin FROM agg_sales_by_label ORDER BY label_name"
+    print("\n----- Aggregate: the margin must not give a masked cost away -----")
+    run("admin", "chinook_analytics", agg, "agg_sales_by_label (admin -> everything in clear)")
+    run("buyer_blue", "chinook_analytics", agg, "agg_sales_by_label (buyer -> no margin outside Blue Note)")
+    run("analyst_bob", "chinook_analytics", agg, "agg_sales_by_label (analyst -> margin masked)")
+    run("support_sarah", "chinook_analytics", agg, "agg_sales_by_label (customer support -> margin masked)")
+    # the total of the others = the total minus their own invoices
+    run("rep_alice", "chinook_analytics", agg, "agg_sales_by_label (sales rep -> totals over all customers = DENY)")
+
     inv = "SELECT invoice_id, customer_name, email FROM iv_invoices ORDER BY invoice_id"
     print("\n----- RULE 2: SALES REP, only the invoices of their own customers -----")
     run("admin", "chinook_sales", inv, "iv_invoices")
     run("rep_alice", "chinook_sales", inv, "iv_invoices (Alice's customers: 1, 2)")
     run("rep_ben", "chinook_sales", inv, "iv_invoices (Ben's customer: 3)")
+
+    lines = "SELECT line_id, invoice_id, customer_id, track_id, quantity FROM iv_invoice_line ORDER BY line_id"
+    run("rep_alice", "chinook_sales", lines, "iv_invoice_line (no way around: only the lines of Alice's customers)")
 
     print("\n----- RULE 3: PERSONAL DATA, e-mail masked for everyone except customer support -----")
     run("analyst_bob", "chinook_sales", inv, "iv_invoices (analyst -> e-mail masked)")
@@ -311,12 +331,13 @@ DROP_POLICIES = [
     "DROP GLOBAL_SECURITY_POLICY p_salesrep_own_customers",
     "DROP GLOBAL_SECURITY_POLICY p_mask_email_pii",
     "DROP GLOBAL_SECURITY_POLICY p_deny_sales_analyst",
+    "DROP GLOBAL_SECURITY_POLICY p_deny_totals_salesrep",
 ]
 
 TEARDOWN = DROP_POLICIES + [
     "DROP TAG class_cost CASCADE", "DROP TAG scope_label CASCADE",
     "DROP TAG scope_customer CASCADE", "DROP TAG class_pii CASCADE",
-    "DROP TAG class_confidential CASCADE",
+    "DROP TAG class_confidential CASCADE", "DROP TAG class_all_customers CASCADE",
     "DROP USER buyer_blue", "DROP USER buyer_red", "DROP USER rep_alice",
     "DROP USER rep_ben", "DROP USER analyst_bob", "DROP USER support_sarah",
     "DROP USER dev_global",
@@ -350,7 +371,7 @@ def drop(title, statements_):
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     g = ap.add_mutually_exclusive_group()
-    g.add_argument("--all", action="store_true", help="deploy + dbt + post + verify, in order")
+    g.add_argument("--all", action="store_true", help="deploy + dbt + post + verify + context, in order")
     g.add_argument("--platform", action="store_true", help="platform/ only (databases, sources, base views)")
     g.add_argument("--render", action="store_true",
                    help="write governance/*.vql, placeholders filled, to build/governance/ (nothing executed)")
@@ -362,6 +383,8 @@ if __name__ == "__main__":
     g.add_argument("--drop-policies", action="store_true", help="drop the policies, keep the rest")
     g.add_argument("--add-product", action="store_true", help="build a fourth data product (finance)")
     g.add_argument("--verify", action="store_true", help="who sees what, per demo account")
+    g.add_argument("--context", action="store_true",
+                   help="push the AI context declared in dbt/ to the Data Marketplace (Denodo 9.6+)")
     g.add_argument("--audit", action="store_true", help="server vs governance/, then vs each product")
     g.add_argument("--teardown", action="store_true", help="drop every object of the demo")
     a = ap.parse_args()
@@ -372,6 +395,9 @@ if __name__ == "__main__":
         if deploy("post"):
             sys.exit(1)
         verify()
+        if ENV["marketplace_url"]:
+            sys.exit(1 if marketplace.push() else 0)
+        print("\nAI context not pushed: no marketplace_url in dbt/profiles.yml.")
     elif a.platform:
         sys.exit(1 if deploy("platform") else 0)
     elif a.render:
@@ -386,9 +412,13 @@ if __name__ == "__main__":
         add_product()
     elif a.verify:
         verify()
+    elif a.context:
+        sys.exit(1 if marketplace.push() else 0)
     elif a.audit:
         audit()
     elif a.teardown:
         drop("TEARDOWN: dropping every object of the demo", TEARDOWN)
+        if ENV["marketplace_url"]:
+            marketplace.remove()
     else:
         sys.exit(1 if deploy() else 0)
