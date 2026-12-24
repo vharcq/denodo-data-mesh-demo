@@ -7,6 +7,8 @@ More and more people want to put their questions to an AI assistant in plain lan
 
 This repository is a complete, working example that addresses both, on a small fictitious company. It uses [Denodo](https://www.denodo.com), a platform that gives a single access point to data that stays in its original systems, and that decides who may see what.
 
+**Prefer to watch?** [This video](https://www.youtube.com/watch?v=8pvG1zhK4l8) (23 minutes) tells the whole story and ends with the assistant at work. No need to have seen the [first one](https://www.youtube.com/watch?v=klDPyIUOv58) (17 minutes), which shows in detail how the data is published and protected.
+
 ## The story
 
 A music company sells tracks from several record labels: Blue Note, Motown, Verve. Three teams share the work, and each one publishes its own data for the others to use:
@@ -63,9 +65,9 @@ The assistant is the last step, and the easiest one. It can only be trusted on d
 
 | Version | What it brings | Verified on | Documents |
 |---|---|---|---|
-| **v1** | **Who may see what.** Each team publishes its data with a description, tests and an owner. The security rules are written once and apply everywhere, even to data published later | Denodo 9.4.7, dbt-core 1.12.6, dbt-denodo 1.0.0 | [walkthrough](docs/v1/02_walkthrough.md) ([Word](docs/v1/02_walkthrough.docx), [slides](docs/v1/01_walkthrough-deck.pptx)), [demo script](docs/v1/03_demo-script.md) ([Word](docs/v1/03_demo-script.docx)) |
-| **v2** | **What the data means.** Each team writes, next to its data, what an assistant must know to use it properly. Doing so revealed two leaks, now closed | Denodo 9.6.1, dbt-core 1.12.8, dbt-denodo 1.1.1 | [walkthrough](docs/v2/02_walkthrough.md) ([Word](docs/v2/02_walkthrough.docx), [slides](docs/v2/01_walkthrough-deck.pptx)), [demo script](docs/v2/03_demo-script.md) ([Word](docs/v2/03_demo-script.docx)) |
-| **v3** | **The goal: ask.** An assistant answers each person with their own rights, and we measured, on two models, what the explanations of v2 change | Denodo 9.6.1, Denodo MCP Server 20261221, Claude Code 2.1.357 (Sonnet 5.5 and 5.6) | [walkthrough](docs/v3/02_walkthrough.md) ([Word](docs/v3/02_walkthrough.docx), [slides](docs/v3/01_walkthrough-deck.pptx)), [demo script](docs/v3/03_demo-script.md) ([Word](docs/v3/03_demo-script.docx)) |
+| **v1** | **Who may see what.** Each team publishes its data with a description, tests and an owner. The security rules are written once and apply everywhere, even to data published later | Denodo 9.4.7, dbt-core 1.12.6, dbt-denodo 1.0.0 | [walkthrough](docs/v1/02_walkthrough.md) ([Word](docs/v1/02_walkthrough.docx), [slides](docs/v1/01_walkthrough-deck.pptx)), [demo script](docs/v1/03_demo-script.md) ([Word](docs/v1/03_demo-script.docx)), [video](https://www.youtube.com/watch?v=klDPyIUOv58) |
+| **v2** | **What the data means.** Each team writes, next to its data, what an assistant must know to use it properly. Doing so revealed two leaks, now closed | Denodo 9.6.1, dbt-core 1.12.8, dbt-denodo 1.1.1 | [walkthrough](docs/v2/02_walkthrough.md) ([Word](docs/v2/02_walkthrough.docx), [slides](docs/v2/01_walkthrough-deck.pptx)), [demo script](docs/v2/03_demo-script.md) ([Word](docs/v2/03_demo-script.docx)), [video](https://www.youtube.com/watch?v=8pvG1zhK4l8) (v2 and v3) |
+| **v3** | **The goal: ask.** An assistant answers each person with their own rights, and we measured, on two models, what the explanations of v2 change | Denodo 9.6.1, Denodo MCP Server 20261221, Claude Code 2.1.357 (Sonnet 5.5 and 5.6) | [walkthrough](docs/v3/02_walkthrough.md) ([Word](docs/v3/02_walkthrough.docx), [slides](docs/v3/01_walkthrough-deck.pptx)), [demo script](docs/v3/03_demo-script.md) ([Word](docs/v3/03_demo-script.docx)), [video](https://www.youtube.com/watch?v=8pvG1zhK4l8) (v2 and v3) |
 
 Each version has its folder in `docs/`, with the same three documents, and only tells what it adds. They are not rewritten afterwards, and the code is always that of the latest version. New to the subject? Start with the walkthrough of v1. To replay v1 exactly as it is written, check out the code it was written for: `git checkout 3a05ab1` (there, its documents are directly in `docs/`). With the current code, the few results that differ are listed in the [demo script of v2](docs/v2/03_demo-script.md#reset).
 
