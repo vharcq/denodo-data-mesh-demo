@@ -1,8 +1,10 @@
 # Demo script, version 3
 
-How to show, in front of an audience, what the [walkthrough of version 3](02_walkthrough.md) adds: an AI assistant that answers two people differently, and that is wrong without the context.
+How to show, in front of an audience, what the [walkthrough of version 3](02_walkthrough.md) adds: an AI assistant that answers two people differently, and that can be wrong without the context.
 
 **The answers of a language model vary.** The figures below come from Denodo and are stable; the sentences are not. Rehearse, and never promise a sentence to the audience.
+
+**They also depend on the model.** `sonnet`, the default, is the latest Sonnet that `claude` knows. Sonnet 5.6 notices the empty costs by itself, so the wrong total is shown on Sonnet 5.5, with `--model claude-sonnet-5-5`. Say it to the audience.
 
 ## At a glance
 
@@ -10,8 +12,9 @@ How to show, in front of an audience, what the [walkthrough of version 3](02_wal
 |---|---|---|
 | Reset (before the audience arrives) | `python run_demo.py --all` | none |
 | 7. Same question, two people | `--ask "What margin did we make on each record label?"` | the rules apply to the assistant |
-| 7. The wrong total | `--ask "..." --as buyer_blue --no-context` | a hidden value makes a false total |
+| 7. The wrong total | `--ask "..." --as buyer_blue --no-context --model claude-sonnet-5-5` | a hidden value makes a false total |
 | 7. The same, with the context | the same without `--no-context` | the context repairs it |
+| 7. A newer model (optional) | `--ask "..." --as buyer_blue --no-context` | it sees the gap, it cannot explain it |
 | 7. A free conversation (optional) | `--mcp`, then `claude` in two terminals | let the audience ask |
 
 A question takes about half a minute.
@@ -52,20 +55,20 @@ python run_demo.py --ask "What margin did we make on each record label?"
 
 ### The wrong total
 
-**Say.** "Now something more dangerous than a leak: a wrong figure that looks right. I take the business context away."
+**Say.** "Now something more dangerous than a leak: a wrong figure that looks right. I take the business context away, and I use Sonnet 5.5, a model that many people still use."
 
 ```bash
-python run_demo.py --ask "How many invoices do we have, and what is our total margin?" --as buyer_blue --no-context
+python run_demo.py --ask "How many invoices do we have, and what is our total margin?" --as buyer_blue --no-context --model claude-sonnet-5-5
 ```
 
-**You must see** 3 invoices, and a total margin of `1.87` on `8.13` of revenue, with no warning about the hidden costs.
+**You must see** 3 invoices, and a total margin of `1.87` on `8.13` of revenue, with no warning about the hidden costs. In our measures, 25 times out of 26; once, it noticed that some costs were missing, and thought that they had never been recorded.
 
 **Say.** "It is confident, and it is wrong. The real total is 4.07. The buyer may only see the costs of Blue Note: the other lines dropped out of the sum in silence. No rule was broken. The buyer simply takes a bad decision."
 
 ### The same, with the context
 
 ```bash
-python run_demo.py --ask "How many invoices do we have, and what is our total margin?" --as buyer_blue
+python run_demo.py --ask "How many invoices do we have, and what is our total margin?" --as buyer_blue --model claude-sonnet-5-5
 ```
 
 **You must see** the same `1.87`, this time given as incomplete, because the cost is hidden on 2 lines out of 4.
@@ -75,6 +78,18 @@ python run_demo.py --ask "How many invoices do we have, and what is our total ma
 **Show in the editor** that sentence, `caveats` of `iv_sales`, in `dbt/dbt_analytics/models/marts/_models.yml`.
 
 If somebody says it was luck, add `--times 5`: five conversations, about a minute.
+
+### A newer model (optional)
+
+**Say.** "Models get better. Do we still need the context? Here is the latest one, without it."
+
+```bash
+python run_demo.py --ask "What margin did we make on each record label?" --as buyer_blue --no-context
+```
+
+**You must see** Blue Note `1.87`, the two other margins given as empty and not as zero, and a guess about the reason. Run it again without `--no-context`: the guess becomes a fact, a security policy hides them.
+
+**Say.** "This model is more careful, but it cannot know what nobody wrote down. And you do not always choose when your model changes."
 
 ### A free conversation (optional)
 
@@ -96,6 +111,6 @@ The files it writes in `build/mcp/` contain the password of the demo accounts. T
 |---|---|
 | `mcp_server_dir is missing` | Unzip the Denodo MCP Server and give its folder in the JDBC target of `dbt/profiles.yml` |
 | `The MCP Server did not start` | Read the log named in the message. Often the port 8088 or 8089 is already taken |
-| The assistant says that it cannot reach its tools, or finds no view | The Data Marketplace is not started, or the account lacks the role `data_marketplace_user`: run `python run_demo.py` |
+| The assistant says that it cannot reach its tools, or finds no view | The Data Marketplace has just started: ask again after a minute or two. Or it is not started, or the account lacks the role `data_marketplace_user`: run `python run_demo.py` |
 | `claude failed` | Run `claude` alone: it is usually not logged in, or its usage limit is reached |
 | The answer differs from this script | Look at the `VQL` lines and at the figures. If the figures are right, comment on the difference: it is part of the demo |
